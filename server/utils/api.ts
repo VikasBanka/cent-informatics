@@ -26,6 +26,17 @@ interface ApiRequest {
    * as multipart rather than JSON-encoding it.
    */
   body?: Record<string, unknown> | FormData
+  /**
+   * Query parameters, parsed by the caller's schema like everything else. ofetch
+   * drops an `undefined` value rather than sending the string `"undefined"`,
+   * which is what lets an optional filter be passed straight through — an absent
+   * parameter and one that was never asked for are the same request.
+   *
+   * Only for parameters the service takes as a set. A repeated parameter
+   * (`?id=&id=`) is still built into the path by its caller, since that is not a
+   * record.
+   */
+  query?: Record<string, string | number | boolean | undefined>
 }
 
 /** A `HTTPException` body: one message the caller can read. */
@@ -218,3 +229,11 @@ export function readUpstream<T extends z.core.$ZodType>(schema: T, payload: unkn
 
 /** Route params, shared by every route that addresses a single record. */
 export const IdParams = z.object({ id: z.uuid() })
+
+/**
+ * Route params for a record addressed *through* another: one stored analysis of
+ * one file. Both ids are validated because both reach the service — an analysis
+ * is reached through its file there too, so the file id in the path is part of
+ * the predicate rather than decoration.
+ */
+export const AnalysisParams = z.object({ id: z.uuid(), analysisId: z.uuid() })
