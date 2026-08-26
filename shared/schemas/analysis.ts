@@ -134,21 +134,29 @@ export const AnalysisRequestSchema = z.object({
 })
 
 /**
- * The message published to the analysis queue.
+ * What the API answers a queued request with.
  *
- * Its own schema rather than the request's: a queue is a boundary like any
- * other, and what a consumer reads is this shape — not whichever HTTP body
- * happened to trigger it. `requestedAt` is stamped by the publisher, so a
- * message that sat in the queue still says when it was asked for.
+ * The queue is the API's own: this app asks for an analysis over HTTP and never
+ * speaks AMQP, so one publisher settles the queue's name, message shape and
+ * durability in one place. This schema is only the reply's shape.
+ *
+ * Two of the four fields were decided upstream. `requestedAt` is stamped by the
+ * API's handler rather than read from a browser clock, so a result cannot report
+ * a negative latency; `messageId` is the id the worker logs and deduplicates on,
+ * which is what ties one click to the result reported for it.
  */
-export const AnalysisEventSchema = z.object({
+export const AnalysisQueuedSchema = z.object({
   fileId: z.uuid(),
   analysisType: AnalysisTypeSchema,
-  requestedAt: z.iso.datetime()
+  // `offset: true` for the reason `timestamps` gives in `record.ts`.
+  requestedAt: z.iso.datetime({ offset: true }),
+  // A `str` upstream rather than a UUID, so a string here: nothing renders it,
+  // and a tighter rule would turn a change in how the API mints ids into a 502.
+  messageId: z.string().check(z.minLength(1))
 })
 
 export type AnalysisFile = z.infer<typeof AnalysisFileSchema>
 export type AnalysisFileList = z.infer<typeof AnalysisFileListSchema>
 export type FileRecord = z.infer<typeof FileRecordSchema>
 export type AnalysisType = z.infer<typeof AnalysisTypeSchema>
-export type AnalysisEvent = z.infer<typeof AnalysisEventSchema>
+export type AnalysisQueued = z.infer<typeof AnalysisQueuedSchema>

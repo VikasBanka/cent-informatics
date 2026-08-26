@@ -48,9 +48,11 @@ function open(target: FileRecord) {
 }
 
 /**
- * Queues the chosen statistic. Fire-and-forget by design: nothing consumes the
- * queue yet, so a success is the broker having accepted the request and there is
- * no result to wait for.
+ * Asks the API to queue the chosen statistic.
+ *
+ * The panel does not wait for a result: a 202 means the API has published the
+ * request, and the worker reports what it computed separately. Nothing here
+ * polls for it.
  *
  * The panel stays open and the choice stays made, so a second statistic for the
  * same file is one more click rather than a reopen.
@@ -65,7 +67,7 @@ async function submit() {
   error.value = ''
 
   try {
-    await $fetch(`/api/files/${record.value.id}/analyses`, {
+    await $fetch(`/api/files/${record.value.id}/analyses/requests`, {
       method: 'POST',
       body: { analysisType }
     })
