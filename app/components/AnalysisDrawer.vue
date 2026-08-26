@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
-import { ANALYSIS_TYPES, type AnalysisType, type FileRecord } from '#shared/schemas/analysis'
+import {
+  ANALYSIS_TYPES,
+  AnalysisQueuedSchema,
+  type AnalysisType,
+  type FileRecord
+} from '#shared/schemas/analysis'
 
 /**
  * The analysis panel for a single stored file, opened imperatively from the row
@@ -25,8 +30,16 @@ import { ANALYSIS_TYPES, type AnalysisType, type FileRecord } from '#shared/sche
 /**
  * Reported rather than shown here, so the one `AppToast` on the page handles it.
  * A second instance inside this dialog could race the page's own messages.
+ *
+ * `messageId` travels with the message because a parent may be able to do more
+ * with a queued request than announce it: the analyses page polls the list for
+ * exactly this id and selects the result when it lands, which is what turns one
+ * click into a visible answer. A parent that only wants the toast reads
+ * `message` and ignores the rest.
  */
-const emit = defineEmits<{ queued: [message: string] }>()
+const emit = defineEmits<{
+  queued: [detail: { message: string; messageId: string; analysisType: AnalysisType }]
+}>()
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 
@@ -51,8 +64,9 @@ function open(target: FileRecord) {
  * Asks the API to queue the chosen statistic.
  *
  * The panel does not wait for a result: a 202 means the API has published the
- * request, and the worker reports what it computed separately. Nothing here
- * polls for it.
+ * request, and the worker computes it separately. Nothing here polls for it —
+ * the `messageId` goes out with the event and whether anyone follows it is the
+ * parent's decision.
  *
  * The panel stays open and the choice stays made, so a second statistic for the
  * same file is one more click rather than a reopen.
@@ -67,13 +81,25 @@ async function submit() {
   error.value = ''
 
   try {
-    await $fetch(`/api/files/${record.value.id}/analyses/requests`, {
+    const queued = await $fetch(`/api/files/${record.value.id}/analyses/requests`, {
       method: 'POST',
       body: { analysisType }
     })
+
+    // Our own route is still a boundary, and this reply is no longer only a
+    // confirmation: the `messageId` in it is what a parent polls the stored
+    // analyses for, so a malformed one would send it looking for a row that can
+    // never arrive.
+    const parsed = AnalysisQueuedSchema.safeParse(queued)
+    if (!parsed.success) throw new Error('Malformed queue confirmation')
+
     // The file is named in the panel header directly above, so the message does
     // not repeat it — a long name from the API would widen the toast.
-    emit('queued', `Queued the ${analysisType}.`)
+    emit('queued', {
+      message: `Queued the ${analysisType}.`,
+      messageId: parsed.data.messageId,
+      analysisType
+    })
   } catch (cause) {
     error.value = messagesFrom(cause)?.[0] ?? 'Could not queue that analysis. Please try again.'
   } finally {

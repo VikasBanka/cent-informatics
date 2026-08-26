@@ -39,6 +39,18 @@ const props = withDefaults(
     zebra?: boolean
     /** Sticky header — needs a height-bounded scroll container to do anything. */
     pinRows?: boolean
+    /**
+     * Extra classes for the scroll container, which is the one place a caller
+     * needs to reach past this component: a `max-h-*` here is what bounds the
+     * viewport, and a bounded viewport is what `pinRows` needs to do anything.
+     *
+     * The wrapper is `overflow-x-auto`, so a max-height turns it into a scroller
+     * in *both* directions — CSS computes an axis's `visible` to `auto` as soon
+     * as the other axis is not `visible`. Both scrollbars then sit on the same
+     * box and stay reachable together, which is the difference between "the table
+     * scrolls sideways" and "the table scrolls sideways somewhere below the fold".
+     */
+    viewportClass?: string
     size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
     /** Renders the pager when the instance has `rowPaginationFeature`. */
     pageSizes?: number[]
@@ -114,8 +126,10 @@ const tdClass = (column: Loose) => column.columnDef.meta?.tdClass
   <div class="flex flex-col gap-4">
     <slot name="toolbar" />
 
-    <!-- overflow-x-auto is what keeps a wide table from widening the page. -->
-    <div class="overflow-x-auto">
+    <!-- overflow-x-auto is what keeps a wide table from widening the page, and
+         `viewportClass` is where a caller bounds its height so it scrolls
+         vertically too. -->
+    <div class="overflow-x-auto" :class="viewportClass">
       <table
         class="table"
         :class="[sizeClass, { 'table-zebra': zebra, 'table-pin-rows': pinRows }]"

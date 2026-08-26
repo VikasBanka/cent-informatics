@@ -13,8 +13,12 @@ import * as z from 'zod/mini'
  * else. The API sends `Z` today, but the value comes from a Postgres `timestamptz`
  * — read back under a non-UTC session it would serialise as `+05:30`, which the
  * default would reject. Sub-second precision is accepted either way.
+ *
+ * Exported because not every timestamp the API sends is one of the two below:
+ * `requestedAt` and `completedAt` on an analysis are stamped by the publisher and
+ * the worker rather than by the row's own writer, and they follow the same rule.
  */
-const Timestamp = z.iso.datetime({ offset: true })
+export const Timestamp = z.iso.datetime({ offset: true })
 
 export const timestamps = {
   createdAt: Timestamp,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChartScatter, CloudUpload, Download, FileText, Trash2, X } from '@lucide/vue'
+import { ChartScatter, CloudUpload, Download, FileText, History, Trash2, X } from '@lucide/vue'
 import {
   ANALYSIS_FILE_ACCEPT,
   ANALYSIS_FILE_EXTENSIONS,
@@ -234,20 +234,6 @@ const drawer = useTemplateRef<{ open: (record: FileRecord) => void }>('drawer')
 function analyze(record: FileRecord) {
   drawer.value?.open(record)
 }
-
-/** e.g. `1.4 MB`. Bytes below a kilobyte are not worth a decimal. */
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-
-  const units = ['KB', 'MB', 'GB']
-  let size = bytes / 1024
-  let unit = 0
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024
-    unit += 1
-  }
-  return `${size.toFixed(1)} ${units[unit]}`
-}
 </script>
 
 <template>
@@ -443,6 +429,9 @@ function formatSize(bytes: number): string {
             </div>
           </div>
 
+          <!-- Four icon buttons in one `flex shrink-0` wrapper, so they count as
+               a single `list-row` track rather than four competing for a phone's
+               360px. -->
           <div class="flex shrink-0 items-center">
             <button
               type="button"
@@ -452,6 +441,17 @@ function formatSize(bytes: number): string {
             >
               <ChartScatter :size="16" />
             </button>
+
+            <!-- Queueing an analysis is one click from here; reading the results
+                 of one is a page, because a stored result is a table of its own.
+                 A real link, so it can be opened in a new tab and shared. -->
+            <NuxtLink
+              class="btn btn-ghost btn-sm btn-square"
+              :to="`/analyses/${record.id}`"
+              :aria-label="`View the analyses of ${record.fileName}`"
+            >
+              <History :size="16" />
+            </NuxtLink>
 
             <!-- A real link, so the browser downloads it rather than the page
                  fetching the bytes only to hand them back. -->
@@ -479,8 +479,10 @@ function formatSize(bytes: number): string {
     </div>
 
     <!-- The panel reports what it queued rather than showing it, so both it and
-         the upload card share the one toast. -->
-    <AnalysisDrawer ref="drawer" @queued="toast?.show($event)" />
+         the upload card share the one toast. Only the message is used here: this
+         page has no list of stored analyses to wait for one to land in, which is
+         what the per-file analyses page is for. -->
+    <AnalysisDrawer ref="drawer" @queued="toast?.show($event.message)" />
     <AppToast ref="toast" />
   </div>
 </template>
